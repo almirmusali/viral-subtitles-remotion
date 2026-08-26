@@ -13,6 +13,7 @@ const { execSync, spawn }  = require('child_process');
 const { existsSync, mkdirSync, writeFileSync, readFileSync, unlinkSync } = require('fs');
 const path  = require('path');
 const os    = require('os');
+const { whisperPrompt } = require('./whisper-dict.cjs');
 
 // Prefer ffmpeg-full (has libass) over stock ffmpeg
 const FFMPEG_FULL_DIR = '/usr/local/opt/ffmpeg-full/bin';
@@ -89,6 +90,10 @@ function transcribeLocal(wavPath, opts) {
 
   const outPath = wavPath + '_words.json';
   const lang    = opts.lang === 'auto' ? 'None' : `"${opts.lang}"`;
+  // Личный словарь имён и терминов (~/.config/whisper/dictionary.txt):
+  // whisper перестаёт коверкать названия проектов, людей и инструментов.
+  const prompt  = whisperPrompt(__dirname);
+  const promptPy = prompt ? JSON.stringify(prompt) : 'None';
 
   const pyScript = `
 import sys, json
@@ -99,7 +104,8 @@ segs, info = model.transcribe(
     "${wavPath.replace(/\\/g, '/')}",
     language=${lang},
     word_timestamps=True,
-    beam_size=5
+    beam_size=5,
+    initial_prompt=${promptPy}
 )
 words = []
 seg_count = 0
